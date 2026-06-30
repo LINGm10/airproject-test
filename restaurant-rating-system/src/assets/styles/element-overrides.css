@@ -1,0 +1,29 @@
+.el-card {
+  border-radius: 8px;
+  border: none;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.el-button--primary {
+  border-radius: 6px;
+}
+
+.el-input__wrapper {
+  border-radius: 6px;
+}
+
+.el-dialog {
+  border-radius: 12px;
+}
+
+.el-rate {
+  --el-rate-icon-margin: 2px;
+}
+
+.el-rate__icon {
+  font-size: 20px;
+}
+
+.el-empty__image {
+  width: 120px;
+}
