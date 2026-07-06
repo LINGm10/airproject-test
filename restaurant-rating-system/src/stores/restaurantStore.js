@@ -11,7 +11,7 @@ export const useRestaurantStore = defineStore('restaurant', () => {
   async function fetchList(params) {
     loading.value = true
     try {
-      const result = restaurantApi.getList(params)
+      const result = await restaurantApi.getList(params)
       list.value = result.data
       total.value = result.total
       return result
@@ -23,9 +23,9 @@ export const useRestaurantStore = defineStore('restaurant', () => {
   async function fetchById(id) {
     loading.value = true
     try {
-      const result = restaurantApi.getById(id)
-      currentRestaurant.value = result
-      return result
+      const result = await restaurantApi.getById(id)
+      currentRestaurant.value = result.restaurant
+      return result.restaurant
     } finally {
       loading.value = false
     }

@@ -45,10 +45,10 @@ const statItems = computed(() => [
   { label: '待审核', value: adminStore.stats.pendingReviews }
 ])
 
-onMounted(() => {
-  adminStore.fetchStats()
-  pieData.value = adminStore.getScoreDistribution()
-  lineData.value = adminStore.getReviewTrend()
+onMounted(async () => {
+  await adminStore.fetchStats()
+  pieData.value = await adminStore.getScoreDistribution()
+  lineData.value = await adminStore.getReviewTrend()
 })
 </script>
 

@@ -1,9 +1,5 @@
 const STORAGE_KEYS = {
-  USERS: 'app_users',
-  RESTAURANTS: 'app_restaurants',
-  REVIEWS: 'app_reviews',
-  FAVORITES: 'app_favorites',
-  HISTORY: 'app_history',
+  TOKEN: 'app_token',
   CURRENT_USER: 'app_current_user'
 }
 
@@ -34,44 +30,16 @@ function remove(key) {
   }
 }
 
-export function getUsers() {
-  return get(STORAGE_KEYS.USERS) || []
+export function getToken() {
+  return localStorage.getItem(STORAGE_KEYS.TOKEN)
 }
 
-export function setUsers(users) {
-  return set(STORAGE_KEYS.USERS, users)
+export function setToken(token) {
+  localStorage.setItem(STORAGE_KEYS.TOKEN, token)
 }
 
-export function getRestaurants() {
-  return get(STORAGE_KEYS.RESTAURANTS) || []
-}
-
-export function setRestaurants(restaurants) {
-  return set(STORAGE_KEYS.RESTAURANTS, restaurants)
-}
-
-export function getReviews() {
-  return get(STORAGE_KEYS.REVIEWS) || []
-}
-
-export function setReviews(reviews) {
-  return set(STORAGE_KEYS.REVIEWS, reviews)
-}
-
-export function getFavorites() {
-  return get(STORAGE_KEYS.FAVORITES) || []
-}
-
-export function setFavorites(favorites) {
-  return set(STORAGE_KEYS.FAVORITES, favorites)
-}
-
-export function getHistory() {
-  return get(STORAGE_KEYS.HISTORY) || []
-}
-
-export function setHistory(history) {
-  return set(STORAGE_KEYS.HISTORY, history)
+export function clearToken() {
+  localStorage.removeItem(STORAGE_KEYS.TOKEN)
 }
 
 export function getCurrentUser() {
@@ -86,8 +54,18 @@ export function clearCurrentUser() {
   return remove(STORAGE_KEYS.CURRENT_USER)
 }
 
-export function clearAll() {
-  Object.values(STORAGE_KEYS).forEach(key => remove(key))
+// 清理旧的 Mock 数据
+export function clearLegacyData() {
+  const legacyKeys = [
+    'app_users',
+    'app_restaurants',
+    'app_reviews',
+    'app_favorites',
+    'app_history'
+  ]
+  legacyKeys.forEach(key => {
+    localStorage.removeItem(key)
+  })
 }
 
 export { STORAGE_KEYS }

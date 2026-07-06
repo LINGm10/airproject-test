@@ -53,8 +53,10 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { Search } from '@element-plus/icons-vue'
-import { restaurantApi } from '@/api'
+import { useRestaurantStore } from '@/stores/restaurantStore'
 import StarRating from '@/components/common/StarRating.vue'
+
+const restaurantStore = useRestaurantStore()
 
 const defaultCover = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200"><rect fill="#f0f2f5" width="400" height="200"/><text fill="#909399" font-size="16" x="160" y="105" text-anchor="middle">No Image</text></svg>')
 
@@ -74,7 +76,7 @@ const areas = ['朝阳区', '海淀区', '东城区', '西城区', '丰台区']
 async function loadData() {
   loading.value = true
   try {
-    const result = restaurantApi.getList({ page: page.value, pageSize, keyword: keyword.value, category: category.value, area: area.value, sortBy: sortBy.value })
+    const result = await restaurantStore.fetchList({ page: page.value, pageSize, keyword: keyword.value, category: category.value, area: area.value, sortBy: sortBy.value })
     list.value = result.data
     total.value = result.total
   } finally {

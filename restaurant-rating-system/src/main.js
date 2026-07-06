@@ -6,10 +6,11 @@ import router from './router'
 import { createPinia } from 'pinia'
 import './assets/styles/global.css'
 import './assets/styles/element-overrides.css'
-import { initMockData } from './api/mockData'
 import { setupGuards } from './router/guards'
+import { clearLegacyData } from './api/storage'
 
-initMockData()
+// 清理旧的 Mock 数据
+clearLegacyData()
 
 const app = createApp(App)
 app.use(ElementPlus)

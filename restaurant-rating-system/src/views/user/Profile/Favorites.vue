@@ -1,17 +1,17 @@
 <template>
   <div class="favorites">
     <h2 class="section-title">我的收藏</h2>
-    <div v-if="restaurants.length">
+    <div v-if="favorites.length">
       <el-row :gutter="16">
-        <el-col v-for="r in restaurants" :key="r.id" :xs="24" :sm="12" style="margin-bottom:16px;">
-          <el-card shadow="hover" @click="$router.push(`/restaurant/${r.id}`)" style="cursor:pointer;">
+        <el-col v-for="f in favorites" :key="f.restaurantId" :xs="24" :sm="12" style="margin-bottom:16px;">
+          <el-card shadow="hover" @click="$router.push(`/restaurant/${f.restaurantId}`)" style="cursor:pointer;">
             <div class="fav-item">
               <div class="fav-info">
-                <h4>{{ r.name }}</h4>
-                <el-tag size="small">{{ r.category }}</el-tag>
-                <span class="fav-score">{{ r.overallScore }}分</span>
+                <h4>{{ f.name }}</h4>
+                <el-tag size="small">{{ f.category }}</el-tag>
+                <span class="fav-score">{{ f.overallScore }}分</span>
               </div>
-              <el-button size="small" type="danger" text @click.stop="removeFavorite(r.id)">取消收藏</el-button>
+              <el-button size="small" type="danger" text @click.stop="removeFavorite(f.restaurantId)">取消收藏</el-button>
             </div>
           </el-card>
         </el-col>
@@ -23,21 +23,28 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useUserStore } from '@/stores/userStore'
-import { favoriteApi, restaurantApi } from '@/api'
+import { favoriteApi } from '@/api'
+import { ElMessage } from 'element-plus'
 
-const userStore = useUserStore()
-const restaurants = ref([])
+const favorites = ref([])
 
-function loadFavorites() {
-  const favs = favoriteApi.getByUser(userStore.userId)
-  const all = restaurantApi.getAll()
-  restaurants.value = favs.map(f => all.find(r => r.id === f.restaurantId)).filter(Boolean)
+async function loadFavorites() {
+  try {
+    const result = await favoriteApi.getList()
+    favorites.value = result.favorites || []
+  } catch (error) {
+    ElMessage.error('加载收藏失败')
+  }
 }
 
-function removeFavorite(restaurantId) {
-  favoriteApi.toggle(userStore.userId, restaurantId)
-  loadFavorites()
+async function removeFavorite(restaurantId) {
+  try {
+    await favoriteApi.remove(restaurantId)
+    ElMessage.success('已取消收藏')
+    await loadFavorites()
+  } catch (error) {
+    ElMessage.error(error.response?.data?.error || '操作失败')
+  }
 }
 
 onMounted(loadFavorites)

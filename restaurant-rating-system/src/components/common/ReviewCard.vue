@@ -13,9 +13,10 @@
       </div>
     </div>
     <div class="review-dimensions">
-      <span v-for="item in dimensions" :key="item.key" class="dimension-tag">
-        {{ item.label }} {{ item.score.toFixed(1) }}
-      </span>
+      <span class="dimension-tag">口味 {{ (review.tasteScore || 0).toFixed(1) }}</span>
+      <span class="dimension-tag">环境 {{ (review.environmentScore || 0).toFixed(1) }}</span>
+      <span class="dimension-tag">服务 {{ (review.serviceScore || 0).toFixed(1) }}</span>
+      <span class="dimension-tag">性价比 {{ (review.valueScore || 0).toFixed(1) }}</span>
     </div>
     <p class="review-content">{{ review.content }}</p>
     <div v-if="review.tags" class="review-tags">
@@ -28,7 +29,7 @@
     <div class="review-footer">
       <span class="review-meal" v-if="review.mealDate">用餐日期: {{ review.mealDate }}</span>
       <span class="review-likes" :class="{ liked: isLiked }" @click="handleLike">
-        <el-icon><Star /></el-icon>{{ review.likes }}
+        <el-icon><Star /></el-icon>{{ review.likes || 0 }}
       </span>
       <span v-if="showActions" class="review-actions">
         <el-button v-if="canEdit" size="small" text @click="$emit('edit', review)">编辑</el-button>
@@ -47,21 +48,13 @@ import StarRating from './StarRating.vue'
 
 const props = defineProps({
   review: { type: Object, required: true },
-  showActions: { type: Boolean, default: false }
+  showActions: { type: Boolean, default: false },
+  isLiked: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['like', 'edit', 'delete'])
 
 const userStore = useUserStore()
-
-const dimensions = computed(() => [
-  { key: 'taste', label: '口味', score: props.review.rating.taste },
-  { key: 'environment', label: '环境', score: props.review.rating.environment },
-  { key: 'service', label: '服务', score: props.review.rating.service },
-  { key: 'value', label: '性价比', score: props.review.rating.value }
-])
-
-const isLiked = computed(() => props.review.likedBy?.includes(userStore.userId))
 
 const canEdit = computed(() => userStore.userId === props.review.userId)
 const canDelete = computed(() => userStore.userId === props.review.userId || userStore.isAdmin)

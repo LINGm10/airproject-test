@@ -36,14 +36,23 @@ import { ElMessage } from 'element-plus'
 
 const users = ref([])
 
-function loadUsers() {
-  users.value = adminApi.getUserList()
+async function loadUsers() {
+  try {
+    const result = await adminApi.getUserList()
+    users.value = result.users || []
+  } catch (error) {
+    ElMessage.error('加载用户列表失败')
+  }
 }
 
-function toggleStatus(user) {
-  adminApi.toggleUserStatus(user.id)
-  ElMessage.success(user.isDisabled ? '已解禁' : '已禁用')
-  loadUsers()
+async function toggleStatus(user) {
+  try {
+    await adminApi.toggleUserStatus(user.id)
+    ElMessage.success(user.isDisabled ? '已解禁' : '已禁用')
+    await loadUsers()
+  } catch (error) {
+    ElMessage.error(error.response?.data?.error || '操作失败')
+  }
 }
 
 onMounted(loadUsers)

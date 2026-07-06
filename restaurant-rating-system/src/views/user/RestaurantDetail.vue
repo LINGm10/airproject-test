@@ -11,7 +11,7 @@
             <el-tag v-if="restaurant.businessHours" type="warning">{{ restaurant.businessHours }}</el-tag>
           </div>
           <p class="info-address">{{ restaurant.address }}</p>
-          <p v-if="restaurant.phone" class="info-phone">📞 {{ restaurant.phone }}</p>
+          <p v-if="restaurant.phone" class="info-phone">{{ restaurant.phone }}</p>
           <p class="info-price">人均：¥{{ restaurant.avgPrice }}</p>
         </div>
         <div class="header-score">
@@ -28,15 +28,14 @@
           <div class="card" style="margin-bottom:20px;">
             <h3 class="section-title">四维评分</h3>
             <el-row :gutter="20">
-              <el-col :span="12"><RatingBars :rating="restaurant.rating" /></el-col>
-              <el-col :span="12"><RadarChart :data="restaurant.rating" /></el-col>
+              <el-col :span="12"><RatingBars :rating="ratingData" /></el-col>
+              <el-col :span="12"><RadarChart :data="ratingData" /></el-col>
             </el-row>
           </div>
           <div class="card">
             <h3 class="section-title">用户评价（{{ reviews.length }}）</h3>
             <div v-if="reviews.length">
-              <ReviewCard v-for="r in reviews" :key="r.id" :review="r" @like="handleLike" />
-              <div style="margin-top:16px;" v-if="reviews.length === 0"></div>
+              <ReviewCard v-for="r in reviews" :key="r.id" :review="r" :is-liked="likedReviews.has(r.id)" @like="handleLike" />
             </div>
             <el-empty v-else description="暂无评价" />
           </div>
@@ -87,6 +86,7 @@ const loading = ref(true)
 const restaurant = ref(null)
 const reviews = ref([])
 const isFavorited = ref(false)
+const likedReviews = ref(new Set())
 
 const reviewForm = reactive({
   rating: { taste: 0, environment: 0, service: 0, value: 0 },
@@ -100,64 +100,104 @@ const canSubmit = computed(() => {
   return r.taste > 0 && r.environment > 0 && r.service > 0 && r.value > 0 && reviewForm.content.trim()
 })
 
-function fetchData() {
+const ratingData = computed(() => {
+  if (!restaurant.value) return { taste: 0, environment: 0, service: 0, value: 0 }
+  return {
+    taste: restaurant.value.tasteScore || 0,
+    environment: restaurant.value.environmentScore || 0,
+    service: restaurant.value.serviceScore || 0,
+    value: restaurant.value.valueScore || 0
+  }
+})
+
+async function fetchData() {
   loading.value = true
-  const id = route.params.id
-  restaurant.value = restaurantApi.getById(id)
-  if (restaurant.value) {
-    reviews.value = reviewApi.getByRestaurant(id)
-    if (userStore.isLoggedIn) {
-      isFavorited.value = favoriteApi.isFavorited(userStore.userId, id)
-      historyApi.add(userStore.userId, id)
+  try {
+    const id = route.params.id
+    const result = await restaurantApi.getById(id)
+    restaurant.value = result.restaurant
+
+    if (restaurant.value) {
+      const reviewResult = await reviewApi.getByRestaurant(id)
+      reviews.value = reviewResult.reviews || []
+      likedReviews.value = new Set(reviews.value.filter(r => r.liked).map(r => r.id))
+
+      if (userStore.isLoggedIn) {
+        try {
+          const favResult = await favoriteApi.getList()
+          isFavorited.value = favResult.favorites.some(f => f.restaurantId === parseInt(id))
+        } catch {}
+
+        try {
+          await historyApi.add(parseInt(id))
+        } catch {}
+      }
     }
+  } catch (error) {
+    ElMessage.error('获取餐厅信息失败')
+  } finally {
+    loading.value = false
   }
-  loading.value = false
 }
 
-function toggleFavorite() {
+async function toggleFavorite() {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录')
     return
   }
-  const result = favoriteApi.toggle(userStore.userId, route.params.id)
-  isFavorited.value = result.favorited
-  ElMessage.success(result.favorited ? '已收藏' : '已取消收藏')
+  try {
+    if (isFavorited.value) {
+      await favoriteApi.remove(route.params.id)
+      isFavorited.value = false
+      ElMessage.success('已取消收藏')
+    } else {
+      await favoriteApi.add(parseInt(route.params.id))
+      isFavorited.value = true
+      ElMessage.success('已收藏')
+    }
+  } catch (error) {
+    ElMessage.error(error.response?.data?.error || '操作失败')
+  }
 }
 
-function handleLike(review) {
+async function handleLike(review) {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录')
     return
   }
-  const result = reviewApi.toggleLike(review.id, userStore.userId)
-  if (result) {
-    review.likes = result.likes
-    if (result.liked) review.likedBy.push(userStore.userId)
-    else review.likedBy = review.likedBy.filter(id => id !== userStore.userId)
+  try {
+    const result = await reviewApi.toggleLike(review.id)
+    if (result.liked) {
+      review.likes = (review.likes || 0) + 1
+      likedReviews.value.add(review.id)
+    } else {
+      review.likes = Math.max(0, (review.likes || 0) - 1)
+      likedReviews.value.delete(review.id)
+    }
+  } catch (error) {
+    ElMessage.error(error.response?.data?.error || '操作失败')
   }
 }
 
-function submitReview() {
+async function submitReview() {
   if (!canSubmit.value) return
-  const result = reviewApi.create({
-    restaurantId: route.params.id,
-    userId: userStore.userId,
-    username: userStore.username,
-    userAvatar: '',
-    rating: { ...reviewForm.rating },
-    overallScore: Number(((reviewForm.rating.taste + reviewForm.rating.environment + reviewForm.rating.service + reviewForm.rating.value) / 4).toFixed(1)),
-    content: reviewForm.content,
-    images: reviewForm.images,
-    mealDate: reviewForm.mealDate,
-    tags: { recommended: [], avoid: [] }
-  })
-  if (result.duplicate) {
-    ElMessage.warning('你已经评价过这家餐厅了')
-    return
+  try {
+    await reviewApi.create({
+      restaurantId: parseInt(route.params.id),
+      taste: reviewForm.rating.taste,
+      environment: reviewForm.rating.environment,
+      service: reviewForm.rating.service,
+      value: reviewForm.rating.value,
+      content: reviewForm.content,
+      images: reviewForm.images,
+      mealDate: reviewForm.mealDate
+    })
+    ElMessage.success('评价已提交，等待审核')
+    Object.assign(reviewForm, { rating: { taste: 0, environment: 0, service: 0, value: 0 }, content: '', images: [], mealDate: '' })
+    await fetchData()
+  } catch (error) {
+    ElMessage.error(error.response?.data?.error || '提交失败')
   }
-  ElMessage.success('评价已提交，等待审核')
-  Object.assign(reviewForm, { rating: { taste: 0, environment: 0, service: 0, value: 0 }, content: '', images: [], mealDate: '' })
-  fetchData()
 }
 
 onMounted(fetchData)

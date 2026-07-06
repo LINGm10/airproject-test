@@ -1,262 +1,200 @@
-import { getUsers, setUsers, getRestaurants, setRestaurants, getReviews, setReviews, getFavorites, setFavorites, getHistory, setHistory, getCurrentUser, setCurrentUser, clearCurrentUser } from './storage'
+import axios from 'axios'
+import { getToken, clearToken, getCurrentUser, setCurrentUser, clearCurrentUser } from './storage'
+import router from '@/router'
 
-function generateId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+// 创建 Axios 实例
+const request = axios.create({
+  baseURL: '/api',
+  timeout: 10000
+})
+
+// 请求拦截器：自动附加 Token
+request.interceptors.request.use(config => {
+  const token = getToken()
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+// 响应拦截器：401 自动跳转登录
+request.interceptors.response.use(
+  response => response.data,
+  error => {
+    if (error.response?.status === 401) {
+      clearToken()
+      clearCurrentUser()
+      router.push('/login')
+    }
+    return Promise.reject(error)
+  }
+)
+
+// ==================== 字段映射工具 ====================
+function snakeToCamel(str) {
+  return str.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase())
 }
 
-export const authApi = {
-  login(username, password) {
-    const users = getUsers()
-    const user = users.find(u => u.username === username && u.password === password)
-    if (!user) return null
-    if (user.isDisabled) return { disabled: true }
-    setCurrentUser(user)
-    return user
-  },
-  register(data) {
-    const users = getUsers()
-    if (users.find(u => u.username === data.username)) return { conflict: 'username' }
-    if (users.find(u => u.email === data.email)) return { conflict: 'email' }
-    const newUser = {
-      id: generateId(),
-      username: data.username,
-      email: data.email,
-      password: data.password,
-      avatar: '',
-      role: 'user',
-      isDisabled: false,
-      createdAt: new Date().toISOString()
+function convertKeys(obj) {
+  if (Array.isArray(obj)) return obj.map(convertKeys)
+  if (obj && typeof obj === 'object') {
+    const result = {}
+    for (const key in obj) {
+      result[snakeToCamel(key)] = convertKeys(obj[key])
     }
-    users.push(newUser)
-    setUsers(users)
-    setCurrentUser(newUser)
-    return newUser
+    return result
+  }
+  return obj
+}
+
+// ==================== 认证 API ====================
+export const authApi = {
+  async register(data) {
+    const result = await request.post('/auth/register', data)
+    return { ...result, user: convertKeys(result.user) }
+  },
+  async login(username, password) {
+    const result = await request.post('/auth/login', { username, password })
+    return { ...result, user: convertKeys(result.user) }
+  },
+  async getMe() {
+    const result = await request.get('/auth/me')
+    return { ...result, user: convertKeys(result.user) }
+  },
+  async updateProfile(data) {
+    const result = await request.put('/auth/profile', data)
+    return { ...result, user: convertKeys(result.user) }
+  },
+  async updatePassword(oldPassword, newPassword) {
+    return await request.put('/auth/password', { oldPassword, newPassword })
   },
   logout() {
+    clearToken()
     clearCurrentUser()
-  },
-  getCurrent() {
-    return getCurrentUser()
-  },
-  updateProfile(data) {
-    const users = getUsers()
-    const current = getCurrentUser()
-    if (!current) return null
-    const idx = users.findIndex(u => u.id === current.id)
-    if (idx === -1) return null
-    const updated = { ...users[idx], ...data }
-    users[idx] = updated
-    setUsers(users)
-    setCurrentUser(updated)
-    return updated
   }
 }
 
+// ==================== 餐厅 API ====================
 export const restaurantApi = {
-  getList({ page = 1, pageSize = 10, keyword = '', category = '', area = '', sortBy = 'default' } = {}) {
-    let list = getRestaurants().filter(r => r.isOnShelf)
-    if (keyword) list = list.filter(r => r.name.includes(keyword) || r.address.includes(keyword))
-    if (category) list = list.filter(r => r.category === category)
-    if (area) list = list.filter(r => r.area === area)
-    if (sortBy === 'rating') list.sort((a, b) => b.overallScore - a.overallScore)
-    else if (sortBy === 'price') list.sort((a, b) => a.avgPrice - b.avgPrice)
-    else if (sortBy === 'reviews') list.sort((a, b) => b.reviewCount - a.reviewCount)
-    const total = list.length
-    const start = (page - 1) * pageSize
-    const data = list.slice(start, start + pageSize)
-    return { data, total, page, pageSize }
+  async getList(params = {}) {
+    const result = await request.get('/restaurants', { params })
+    return { ...result, data: convertKeys(result.data) }
   },
-  getById(id) {
-    return getRestaurants().find(r => r.id === id) || null
+  async getById(id) {
+    const result = await request.get(`/restaurants/${id}`)
+    return { ...result, restaurant: convertKeys(result.restaurant) }
   },
-  updateRestaurant(id, data) {
-    const list = getRestaurants()
-    const idx = list.findIndex(r => r.id === id)
-    if (idx === -1) return null
-    list[idx] = { ...list[idx], ...data }
-    setRestaurants(list)
-    return list[idx]
+  async create(data) {
+    const result = await request.post('/restaurants', data)
+    return { ...result, restaurant: convertKeys(result.restaurant) }
   },
-  deleteRestaurant(id) {
-    const list = getRestaurants()
-    const idx = list.findIndex(r => r.id === id)
-    if (idx === -1) return false
-    list.splice(idx, 1)
-    setRestaurants(list)
-    return true
+  async update(id, data) {
+    const result = await request.put(`/restaurants/${id}`, data)
+    return { ...result, restaurant: convertKeys(result.restaurant) }
   },
-  getAll() {
-    return getRestaurants()
+  async delete(id) {
+    return await request.delete(`/restaurants/${id}`)
   },
-  getAllOnShelf() {
-    return getRestaurants().filter(r => r.isOnShelf)
+  async toggleShelf(id) {
+    const result = await request.patch(`/restaurants/${id}/shelf`)
+    return { ...result, restaurant: convertKeys(result.restaurant) }
+  },
+  async getAll() {
+    const result = await request.get('/restaurants', { params: { page: 1, pageSize: 1000 } })
+    return { ...result, data: convertKeys(result.data) }
   }
 }
 
+// ==================== 评价 API ====================
 export const reviewApi = {
-  getByRestaurant(restaurantId) {
-    return getReviews().filter(r => r.restaurantId === restaurantId && r.status === 'approved')
+  async getByRestaurant(restaurantId) {
+    const result = await request.get(`/reviews/restaurant/${restaurantId}`)
+    return { ...result, reviews: convertKeys(result.reviews) }
   },
-  getByUser(userId) {
-    return getReviews().filter(r => r.userId === userId)
+  async getByUser() {
+    const result = await request.get('/reviews/user')
+    return { ...result, reviews: convertKeys(result.reviews) }
   },
-  create(data) {
-    const reviews = getReviews()
-    const existing = reviews.find(r => r.userId === data.userId && r.restaurantId === data.restaurantId)
-    if (existing) return { duplicate: true }
-    const newReview = {
-      id: generateId(),
-      ...data,
-      likes: 0,
-      likedBy: [],
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    }
-    reviews.push(newReview)
-    setReviews(reviews)
-    const restaurants = getRestaurants()
-    const ridx = restaurants.findIndex(r => r.id === data.restaurantId)
-    if (ridx !== -1) {
-      const restReviews = reviews.filter(r => r.restaurantId === data.restaurantId && r.status === 'approved')
-      const totalScore = restReviews.reduce((sum, r) => sum + r.overallScore, 0)
-      restaurants[ridx].overallScore = restReviews.length > 0 ? Number((totalScore / restReviews.length).toFixed(1)) : 0
-      restaurants[ridx].reviewCount = restReviews.length
-      setRestaurants(restaurants)
-    }
-    return newReview
+  async create(data) {
+    const result = await request.post('/reviews', data)
+    return { ...result, review: convertKeys(result.review) }
   },
-  update(id, data) {
-    const reviews = getReviews()
-    const idx = reviews.findIndex(r => r.id === id)
-    if (idx === -1) return null
-    reviews[idx] = { ...reviews[idx], ...data, updatedAt: new Date().toISOString() }
-    setReviews(reviews)
-    return reviews[idx]
+  async update(id, data) {
+    const result = await request.put(`/reviews/${id}`, data)
+    return { ...result, review: convertKeys(result.review) }
   },
-  delete(id) {
-    const reviews = getReviews()
-    const idx = reviews.findIndex(r => r.id === id)
-    if (idx === -1) return false
-    reviews.splice(idx, 1)
-    setReviews(reviews)
-    return true
+  async delete(id) {
+    return await request.delete(`/reviews/${id}`)
   },
-  toggleLike(reviewId, userId) {
-    const reviews = getReviews()
-    const review = reviews.find(r => r.id === reviewId)
-    if (!review) return null
-    const hasLiked = review.likedBy.includes(userId)
-    if (hasLiked) {
-      review.likedBy = review.likedBy.filter(id => id !== userId)
-      review.likes = Math.max(0, review.likes - 1)
-    } else {
-      review.likedBy.push(userId)
-      review.likes += 1
-    }
-    setReviews(reviews)
-    return { likes: review.likes, liked: !hasLiked }
+  async toggleLike(id) {
+    return await request.post(`/reviews/${id}/like`)
   },
-  getAll() {
-    return getReviews()
+  async getPending() {
+    const result = await request.get('/reviews/pending')
+    return { ...result, reviews: convertKeys(result.reviews) }
   },
-  getPending() {
-    return getReviews().filter(r => r.status === 'pending')
-  },
-  approve(id) {
-    return this.update(id, { status: 'approved' })
-  },
-  reject(id) {
-    return this.update(id, { status: 'rejected' })
+  async updateStatus(id, status) {
+    const result = await request.patch(`/reviews/${id}/status`, { status })
+    return { ...result, review: convertKeys(result.review) }
   }
 }
 
+// ==================== 收藏 API ====================
 export const favoriteApi = {
-  getByUser(userId) {
-    return getFavorites().filter(f => f.userId === userId)
+  async getList() {
+    const result = await request.get('/favorites')
+    return { ...result, favorites: convertKeys(result.favorites) }
   },
-  toggle(userId, restaurantId) {
-    const favorites = getFavorites()
-    const existing = favorites.find(f => f.userId === userId && f.restaurantId === restaurantId)
-    if (existing) {
-      const idx = favorites.indexOf(existing)
-      favorites.splice(idx, 1)
-      setFavorites(favorites)
-      return { favorited: false }
-    } else {
-      favorites.push({ userId, restaurantId, createdAt: new Date().toISOString() })
-      setFavorites(favorites)
-      return { favorited: true }
-    }
+  async add(restaurantId) {
+    return await request.post('/favorites', { restaurantId })
   },
-  isFavorited(userId, restaurantId) {
-    return getFavorites().some(f => f.userId === userId && f.restaurantId === restaurantId)
+  async remove(restaurantId) {
+    return await request.delete(`/favorites/${restaurantId}`)
   }
 }
 
+// ==================== 浏览记录 API ====================
 export const historyApi = {
-  getByUser(userId) {
-    return getHistory().filter(h => h.userId === userId).sort((a, b) => new Date(b.viewedAt) - new Date(a.viewedAt))
+  async getList() {
+    const result = await request.get('/favorites/history')
+    return { ...result, history: convertKeys(result.history) }
   },
-  add(userId, restaurantId) {
-    const history = getHistory()
-    const existing = history.find(h => h.userId === userId && h.restaurantId === restaurantId)
-    if (existing) {
-      existing.viewedAt = new Date().toISOString()
-    } else {
-      history.push({ userId, restaurantId, viewedAt: new Date().toISOString() })
-    }
-    setHistory(history)
+  async add(restaurantId) {
+    return await request.post('/favorites/history', { restaurantId })
   }
 }
 
+// ==================== 管理后台 API ====================
 export const adminApi = {
-  getUserList() {
-    return getUsers()
+  async getUserList() {
+    const result = await request.get('/admin/users')
+    return { ...result, users: convertKeys(result.users) }
   },
-  toggleUserStatus(userId) {
-    const users = getUsers()
-    const user = users.find(u => u.id === userId)
-    if (!user) return null
-    user.isDisabled = !user.isDisabled
-    setUsers(users)
-    return user
+  async toggleUserStatus(id) {
+    const result = await request.patch(`/admin/users/${id}/disable`)
+    return { ...result, user: convertKeys(result.user) }
   },
-  getStats() {
-    const users = getUsers().filter(u => u.role === 'user')
-    const reviews = getReviews()
-    const approved = reviews.filter(r => r.status === 'approved')
-    const totalScore = approved.reduce((sum, r) => sum + r.overallScore, 0)
-    return {
-      totalUsers: users.length,
-      totalReviews: reviews.length,
-      avgScore: approved.length > 0 ? Number((totalScore / approved.length).toFixed(1)) : 0,
-      pendingReviews: reviews.filter(r => r.status === 'pending').length,
-      totalRestaurants: getRestaurants().length
-    }
+  async getStats() {
+    const result = await request.get('/admin/stats')
+    return { ...result, stats: convertKeys(result.stats) }
   },
-  getScoreDistribution() {
-    const reviews = getReviews().filter(r => r.status === 'approved')
-    const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
-    reviews.forEach(r => {
-      const star = Math.ceil(r.overallScore)
-      if (star >= 1 && star <= 5) dist[star]++
+  async getScoreDistribution() {
+    const result = await request.get('/admin/score-distribution')
+    return { ...result, distribution: convertKeys(result.distribution) }
+  },
+  async getReviewTrend() {
+    const result = await request.get('/admin/review-trend')
+    return { ...result, trend: convertKeys(result.trend) }
+  }
+}
+
+// ==================== 上传 API ====================
+export const uploadApi = {
+  async uploadImage(file) {
+    const formData = new FormData()
+    formData.append('image', file)
+    return await request.post('/upload/image', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
     })
-    return Object.entries(dist).map(([name, value]) => ({ name: name + '星', value }))
-  },
-  getReviewTrend() {
-    const reviews = getReviews()
-    const now = Date.now()
-    const days = []
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(now - i * 86400000)
-      const label = `${d.getMonth() + 1}/${d.getDate()}`
-      const count = reviews.filter(r => {
-        const rd = new Date(r.createdAt)
-        return rd.toDateString() === d.toDateString()
-      }).length
-      days.push({ date: label, count })
-    }
-    return days
   }
 }

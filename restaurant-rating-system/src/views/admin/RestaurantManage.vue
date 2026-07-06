@@ -32,22 +32,36 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 const restaurants = ref([])
 
-function loadRestaurants() {
-  restaurants.value = restaurantApi.getAll()
+async function loadRestaurants() {
+  try {
+    const result = await restaurantApi.getAll()
+    restaurants.value = result.data || []
+  } catch (error) {
+    ElMessage.error('加载餐厅列表失败')
+  }
 }
 
-function toggleShelf(restaurant) {
-  restaurantApi.updateRestaurant(restaurant.id, { isOnShelf: !restaurant.isOnShelf })
-  ElMessage.success(restaurant.isOnShelf ? '已下架' : '已上架')
-  loadRestaurants()
+async function toggleShelf(restaurant) {
+  try {
+    await restaurantApi.toggleShelf(restaurant.id)
+    ElMessage.success(restaurant.isOnShelf ? '已下架' : '已上架')
+    await loadRestaurants()
+  } catch (error) {
+    ElMessage.error(error.response?.data?.error || '操作失败')
+  }
 }
 
-function handleDelete(restaurant) {
-  ElMessageBox.confirm(`确定删除餐厅「${restaurant.name}」吗？此操作不可恢复。`, '提示', { type: 'warning' }).then(() => {
-    restaurantApi.deleteRestaurant(restaurant.id)
+async function handleDelete(restaurant) {
+  try {
+    await ElMessageBox.confirm(`确定删除餐厅「${restaurant.name}」吗？此操作不可恢复。`, '提示', { type: 'warning' })
+    await restaurantApi.delete(restaurant.id)
     ElMessage.success('餐厅已删除')
-    loadRestaurants()
-  }).catch(() => {})
+    await loadRestaurants()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.response?.data?.error || '操作失败')
+    }
+  }
 }
 
 onMounted(loadRestaurants)

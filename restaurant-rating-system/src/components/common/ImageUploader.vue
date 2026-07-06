@@ -1,8 +1,9 @@
 <template>
   <div class="image-uploader">
-    <div class="upload-area" @click="triggerUpload">
-      <el-icon :size="24"><Plus /></el-icon>
-      <span>点击上传图片</span>
+    <div class="upload-area" @click="triggerUpload" v-if="modelValue.length < 5">
+      <el-icon :size="24" v-if="!uploading"><Plus /></el-icon>
+      <el-icon :size="24" v-else class="is-loading"><Loading /></el-icon>
+      <span>{{ uploading ? '上传中...' : '点击上传图片' }}</span>
     </div>
     <div v-for="(img, idx) in modelValue" :key="idx" class="image-preview">
       <el-image :src="img" style="width:100px;height:100px;border-radius:4px;" fit="cover" />
@@ -16,7 +17,8 @@
 
 <script setup>
 import { ref } from 'vue'
-import { Plus, Close } from '@element-plus/icons-vue'
+import { Plus, Close, Loading } from '@element-plus/icons-vue'
+import { uploadApi } from '@/api'
 import { ElMessage } from 'element-plus'
 
 const props = defineProps({
@@ -25,31 +27,53 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const fileInput = ref(null)
+const uploading = ref(false)
 
 function triggerUpload() {
+  if (uploading.value) return
   fileInput.value?.click()
 }
 
-function handleFileChange(e) {
+async function handleFileChange(e) {
   const files = e.target.files
   if (!files.length) return
-  const newImages = [...props.modelValue]
-  const maxSize = 500 * 1024
-  Array.from(files).forEach(file => {
+  
+  const maxSize = 5 * 1024 * 1024 // 5MB
+  const validFiles = Array.from(files).filter(file => {
     if (file.size > maxSize) {
-      ElMessage.warning(`图片 ${file.name} 超过 500KB 限制`)
-      return
+      ElMessage.warning(`图片 ${file.name} 超过 5MB 限制`)
+      return false
     }
-    const reader = new FileReader()
-    reader.onload = (ev) => {
-      newImages.push(ev.target.result)
-      if (newImages.length === props.modelValue.length + Array.from(files).filter(f => f.size <= maxSize).length) {
-        emit('update:modelValue', newImages)
+    if (!file.type.startsWith('image/')) {
+      ElMessage.warning(`${file.name} 不是图片文件`)
+      return false
+    }
+    return true
+  })
+  
+  if (!validFiles.length) {
+    e.target.value = ''
+    return
+  }
+  
+  uploading.value = true
+  const newImages = [...props.modelValue]
+  
+  try {
+    for (const file of validFiles) {
+      const result = await uploadApi.uploadImage(file)
+      if (result.url) {
+        newImages.push(result.url)
       }
     }
-    reader.readAsDataURL(file)
-  })
-  e.target.value = ''
+    emit('update:modelValue', newImages)
+    ElMessage.success(`成功上传 ${validFiles.length} 张图片`)
+  } catch (error) {
+    ElMessage.error(error.response?.data?.error || '上传失败')
+  } finally {
+    uploading.value = false
+    e.target.value = ''
+  }
 }
 
 function removeImage(idx) {
