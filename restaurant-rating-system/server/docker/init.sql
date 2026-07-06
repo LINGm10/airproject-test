@@ -1,6 +1,11 @@
 -- 餐厅评分系统数据库初始化脚本
 -- 执行: mysql -u root -p < init.sql
 
+SET NAMES utf8mb4;
+SET CHARACTER_SET_CLIENT = utf8mb4;
+SET CHARACTER_SET_RESULTS = utf8mb4;
+SET collation_connection = utf8mb4_unicode_ci;
+
 CREATE DATABASE IF NOT EXISTS restaurant_rating DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE restaurant_rating;
 
