@@ -1,20 +1,15 @@
 import router from './index'
 import { useUserStore } from '@/stores/userStore'
+import { getCurrentUser } from '@/api/storage'
 
 export function setupGuards() {
   router.beforeEach((to, from, next) => {
     const userStore = useUserStore()
-    console.log('[Router Guard]', {
-      to: to.path,
-      isLoggedIn: userStore.isLoggedIn,
-      user: userStore.user,
-      requiresAuth: to.meta.requiresAuth,
-      requiresAdmin: to.meta.requiresAdmin
-    })
-    if (to.meta.requiresAuth && !userStore.isLoggedIn) {
+    const user = getCurrentUser() || userStore.user
+
+    if (to.meta.requiresAuth && !user) {
       next({ path: '/login', query: { redirect: to.fullPath } })
-    } else if (to.meta.requiresAdmin && userStore.user?.role !== 'admin') {
-      console.log('[Router Guard] Admin check failed, redirecting to /')
+    } else if (to.meta.requiresAdmin && user?.role !== 'admin') {
       next({ path: '/' })
     } else {
       next()
