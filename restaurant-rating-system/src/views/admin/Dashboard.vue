@@ -25,16 +25,16 @@
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { DataAnalysis, User, Edit, Shop } from '@element-plus/icons-vue'
-import { useUserStore } from '@/stores/userStore'
 import { ElMessage } from 'element-plus'
 
 const route = useRoute()
 const router = useRouter()
-const userStore = useUserStore()
 const activeMenu = computed(() => route.path)
 
 onMounted(() => {
-  if (!userStore.isAdmin) {
+  const userStr = localStorage.getItem('app_current_user')
+  const user = userStr ? JSON.parse(userStr) : null
+  if (!user || user.role !== 'admin') {
     ElMessage.error('无权访问管理后台')
     router.push('/')
   }
