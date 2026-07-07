@@ -20,7 +20,7 @@ const routes = [
   {
     path: '/admin',
     component: () => import('@/views/admin/Dashboard.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
+    meta: { requiresAuth: true },
     children: [
       { path: '', redirect: 'overview' },
       { path: 'overview', component: () => import('@/views/admin/AdminOverview.vue') },
