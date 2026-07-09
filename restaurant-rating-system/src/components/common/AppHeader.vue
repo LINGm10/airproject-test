@@ -10,20 +10,10 @@
         <router-link to="/restaurant-list" class="nav-link">餐厅列表</router-link>
       </nav>
       <div class="header-right">
-        <template v-if="userStore.isLoggedIn">
-          <router-link v-if="userStore.isAdmin" to="/admin" class="nav-link">管理后台</router-link>
-          <el-dropdown trigger="click" @command="handleCommand">
-            <span class="user-info">
-              <el-avatar :size="32" :icon="UserFilled" />
-              <span class="username">{{ userStore.username }}</span>
-            </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="profile">个人中心</el-dropdown-item>
-                <el-dropdown-item command="logout">退出登录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+        <template v-if="isLoggedIn">
+          <router-link v-if="isAdmin" to="/admin" class="nav-link">管理后台</router-link>
+          <router-link to="/profile" class="nav-link">个人中心</router-link>
+          <a class="nav-link" @click="handleLogout" style="cursor:pointer;">退出</a>
         </template>
         <template v-else>
           <router-link to="/login" class="nav-link">登录</router-link>
@@ -35,20 +25,15 @@
 </template>
 
 <script setup>
-import { UserFilled } from '@element-plus/icons-vue'
-import { useUserStore } from '@/stores/userStore'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/userStore'
 
-const userStore = useUserStore()
 const router = useRouter()
+const userStore = useUserStore()
 
-function handleCommand(command) {
-  if (command === 'profile') {
-    router.push('/profile')
-  } else if (command === 'logout') {
-    handleLogout()
-  }
-}
+const isLoggedIn = computed(() => userStore.isLoggedIn)
+const isAdmin = computed(() => userStore.isAdmin)
 
 function handleLogout() {
   userStore.logout()
@@ -112,15 +97,5 @@ function handleLogout() {
   display: flex;
   align-items: center;
   gap: 16px;
-}
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-.username {
-  font-size: 14px;
-  color: var(--text-primary);
 }
 </style>

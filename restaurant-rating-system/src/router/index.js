@@ -8,25 +8,27 @@ const routes = [
   { path: '/register', name: 'Register', component: () => import('@/views/user/Register.vue') },
   {
     path: '/profile',
+    name: 'Profile',
     component: () => import('@/views/user/Profile/index.vue'),
     meta: { requiresAuth: true },
     children: [
       { path: '', redirect: 'reviews' },
-      { path: 'reviews', component: () => import('@/views/user/Profile/MyReviews.vue') },
-      { path: 'favorites', component: () => import('@/views/user/Profile/Favorites.vue') },
-      { path: 'history', component: () => import('@/views/user/Profile/History.vue') }
+      { path: 'reviews', name: 'MyReviews', component: () => import('@/views/user/Profile/MyReviews.vue') },
+      { path: 'favorites', name: 'Favorites', component: () => import('@/views/user/Profile/Favorites.vue') },
+      { path: 'history', name: 'History', component: () => import('@/views/user/Profile/History.vue') }
     ]
   },
   {
     path: '/admin',
+    name: 'Admin',
     component: () => import('@/views/admin/Dashboard.vue'),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, requiresAdmin: true },
     children: [
       { path: '', redirect: 'overview' },
-      { path: 'overview', component: () => import('@/views/admin/AdminOverview.vue') },
-      { path: 'users', component: () => import('@/views/admin/UserManage.vue') },
-      { path: 'reviews', component: () => import('@/views/admin/ReviewAudit.vue') },
-      { path: 'restaurants', component: () => import('@/views/admin/RestaurantManage.vue') }
+      { path: 'overview', name: 'AdminOverview', component: () => import('@/views/admin/AdminOverview.vue') },
+      { path: 'users', name: 'AdminUsers', component: () => import('@/views/admin/UserManage.vue') },
+      { path: 'reviews', name: 'AdminReviews', component: () => import('@/views/admin/ReviewAudit.vue') },
+      { path: 'restaurants', name: 'AdminRestaurants', component: () => import('@/views/admin/RestaurantManage.vue') }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/' }

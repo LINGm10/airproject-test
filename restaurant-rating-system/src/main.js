@@ -6,15 +6,13 @@ import router from './router'
 import { createPinia } from 'pinia'
 import './assets/styles/global.css'
 import './assets/styles/element-overrides.css'
-import { setupGuards } from './router/guards'
+import './router/guards'
 import { clearLegacyData } from './api/storage'
 
 clearLegacyData()
 
 const app = createApp(App)
 app.use(ElementPlus)
-const pinia = createPinia()
-app.use(pinia)
-setupGuards()
+app.use(createPinia())
 app.use(router)
 app.mount('#app')

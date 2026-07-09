@@ -9,7 +9,7 @@
             <h3>{{ userStore.username }}</h3>
             <p class="user-role">{{ userStore.isAdmin ? '管理员' : '普通用户' }}</p>
           </div>
-          <el-menu :default-active="activeMenu" class="profile-menu" @select="handleMenuSelect">
+          <el-menu :default-active="activeMenu" class="profile-menu" router>
             <el-menu-item index="/profile/reviews"><el-icon><Edit /></el-icon>我的评价</el-menu-item>
             <el-menu-item index="/profile/favorites"><el-icon><Star /></el-icon>我的收藏</el-menu-item>
             <el-menu-item index="/profile/history"><el-icon><Clock /></el-icon>浏览记录</el-menu-item>
@@ -27,19 +27,14 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/userStore'
 import { UserFilled, Edit, Star, Clock } from '@element-plus/icons-vue'
 
 const route = useRoute()
-const router = useRouter()
 const userStore = useUserStore()
 
 const activeMenu = computed(() => route.path)
-
-function handleMenuSelect(index) {
-  router.push(index)
-}
 </script>
 
 <style scoped>

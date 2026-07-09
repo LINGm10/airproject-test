@@ -20,7 +20,7 @@
       </el-col>
       <el-col :xs="24" :lg="12">
         <el-card>
-          <h3 class="section-title">评价趋势（近30天）</h3>
+          <h3 class="section-title">评价趋势（近 30 天）</h3>
           <LineChart :data="lineData" />
         </el-card>
       </el-col>
