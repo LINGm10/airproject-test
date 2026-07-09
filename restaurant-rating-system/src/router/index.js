@@ -10,6 +10,7 @@ const routes = [
     path: '/profile',
     name: 'Profile',
     component: () => import('@/views/user/Profile/index.vue'),
+    meta: { requiresAuth: true },
     children: [
       { path: '', redirect: 'reviews' },
       { path: 'reviews', name: 'MyReviews', component: () => import('@/views/user/Profile/MyReviews.vue') },
@@ -21,6 +22,7 @@ const routes = [
     path: '/admin',
     name: 'Admin',
     component: () => import('@/views/admin/Dashboard.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true },
     children: [
       { path: '', redirect: 'overview' },
       { path: 'overview', name: 'AdminOverview', component: () => import('@/views/admin/AdminOverview.vue') },
@@ -35,6 +37,19 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes
+})
+
+router.beforeEach((to, from, next) => {
+  const userStr = localStorage.getItem('app_current_user')
+  const user = userStr ? JSON.parse(userStr) : null
+
+  if (to.meta.requiresAuth && !user) {
+    next({ path: '/login', query: { redirect: to.fullPath } })
+  } else if (to.meta.requiresAdmin && user?.role !== 'admin') {
+    next({ path: '/' })
+  } else {
+    next()
+  }
 })
 
 export default router

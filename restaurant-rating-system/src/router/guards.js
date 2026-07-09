@@ -4,11 +4,19 @@ router.beforeEach((to, from, next) => {
   const userStr = localStorage.getItem('app_current_user')
   const user = userStr ? JSON.parse(userStr) : null
 
-  if (!user && (to.path.startsWith('/admin') || to.path.startsWith('/profile'))) {
-    next({ path: '/login', query: { redirect: to.fullPath } })
-  } else if (to.path.startsWith('/admin') && user?.role !== 'admin') {
-    next({ path: '/' })
-  } else {
-    next()
+  if (to.path === '/admin' || to.path.startsWith('/admin/')) {
+    if (!user || user.role !== 'admin') {
+      next('/')
+      return
+    }
   }
+
+  if (to.path === '/profile' || to.path.startsWith('/profile/')) {
+    if (!user) {
+      next({ path: '/login', query: { redirect: to.fullPath } })
+      return
+    }
+  }
+
+  next()
 })
