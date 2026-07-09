@@ -10,7 +10,6 @@ const routes = [
     path: '/profile',
     name: 'Profile',
     component: () => import('@/views/user/Profile/index.vue'),
-    meta: { requiresAuth: true },
     children: [
       { path: '', redirect: 'reviews' },
       { path: 'reviews', name: 'MyReviews', component: () => import('@/views/user/Profile/MyReviews.vue') },
@@ -22,7 +21,6 @@ const routes = [
     path: '/admin',
     name: 'Admin',
     component: () => import('@/views/admin/Dashboard.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true },
     children: [
       { path: '', redirect: 'overview' },
       { path: 'overview', name: 'AdminOverview', component: () => import('@/views/admin/AdminOverview.vue') },
