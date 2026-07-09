@@ -31,6 +31,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAdminStore } from '@/stores/adminStore'
+import { ElMessage } from 'element-plus'
 import PieChart from '@/components/charts/PieChart.vue'
 import LineChart from '@/components/charts/LineChart.vue'
 
@@ -46,9 +47,24 @@ const statItems = computed(() => [
 ])
 
 onMounted(async () => {
-  await adminStore.fetchStats()
-  pieData.value = await adminStore.getScoreDistribution()
-  lineData.value = await adminStore.getReviewTrend()
+  try {
+    await adminStore.fetchStats()
+  } catch (error) {
+    console.error('加载统计数据失败:', error)
+    ElMessage.error('加载统计数据失败')
+  }
+
+  try {
+    pieData.value = await adminStore.getScoreDistribution()
+  } catch (error) {
+    console.error('加载评分分布失败:', error)
+  }
+
+  try {
+    lineData.value = await adminStore.getReviewTrend()
+  } catch (error) {
+    console.error('加载评价趋势失败:', error)
+  }
 })
 </script>
 
